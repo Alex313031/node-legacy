@@ -1,4 +1,4 @@
-# <img src="assets/node-mascot.svg" width="38"> Nodejs for Legacy Windows <img src="assets/WinXP_Logo.svg" width="38"/>
+# <img src="assets/node-mascot.svg" height="38"> Nodejs for Legacy Windows <img src="assets/WinXP_Logo.svg" height="36"/>
 
 This is a build script and [patches](./patches/README.md) to produce builds of up-to-date [Nodejs](https://nodejs.org) supporting legacy
 versions of Windows (XP/Vista/7/8/8.1). One binary runs on every Windows NT release from XP to 11.
