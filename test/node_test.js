@@ -317,7 +317,12 @@ test('fs: realpath', () => {
   fs.writeFileSync(file, 'x');
   const js = fs.realpathSync(file);
   const native = fs.realpathSync.native(file);
-  assert.strictEqual(js.toLowerCase(), native.toLowerCase());
+  // The two need not be the same string. The JS one resolves links and
+  // leaves the names as it was given them; the native one returns the names
+  // on disk, so a TEMP with an 8.3 name in it (C:\Users\RUNNER~1 on a GitHub
+  // runner) comes back spelled out. Put the JS answer through the native one
+  // and they have to agree.
+  assert.strictEqual(fs.realpathSync.native(js).toLowerCase(), native.toLowerCase());
   assert.ok(fs.existsSync(native));
   fs.unlinkSync(file);
   note(native);
