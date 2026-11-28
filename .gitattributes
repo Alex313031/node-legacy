@@ -1,0 +1,15 @@
+# Set default behavior to automatically normalize line endings.
+* text=auto
+
+*.ts text eol=lf
+*.js text eol=lf
+
+# Keep scripts correct
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Patches must stay byte-exact: some intentionally contain CRLF lines
+# (they patch CRLF files in the Chromium tree), so never convert them.
+*.diff -text
+*.patch -text
