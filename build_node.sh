@@ -40,10 +40,10 @@ NODE_PATH="$SRC_PATH/node"
 # deps/winwrap is the layout winwrap.gyp documents.
 WINWRAP_URL="https://github.com/Alex313031/winwrap.git"
 # Pinned to a commit rather than following main, so a given checkout of this
-# repository always builds against the same winwrap: this is 0.5.1. Electron's
+# repository always builds against the same winwrap: this is 0.5.2. Electron's
 # pin is in electron-legacy, in patches/other/18-winwrap-library.patch; bump
 # the two together.
-WINWRAP_REV="0caa20cfe1d37caf0eb27a131d09ea2377b8ae38"
+WINWRAP_REV="1f5e3f0561e0e0deefb6727e3893918a38903bd8"
 WINWRAP_PATH="$NODE_PATH/deps/winwrap"
 
 # The patches, and the two lists of them
