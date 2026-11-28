@@ -1,0 +1,242 @@
+# Builds Node for legacy Windows with build_node.sh, x86 and x64 as separate
+# jobs, smoke-tests each node.exe, and rolls the "ci-build" prerelease to the
+# result.
+#
+# Manual only. There is no push or pull_request trigger on purpose: each job
+# is a full build of Node, V8 and ICU included, which is hours of runner time
+# for a repository whose commits are mostly a patch or a line of the script.
+#
+# What it proves, in order, because each step is only meaningful if the one
+# before it passed:
+#
+#   1. The patches apply to the Node tag build_node.sh names. A patch that
+#      stopped applying fails here in the first minutes, not after the build.
+#   2. Node builds from a clean clone with nothing but the script, which is
+#      what the README says it does. Nobody's long-lived checkout, with its
+#      leftovers from the last three versions, can show that.
+#   3. node.exe takes the functions winwrap covers from winwrap and not from
+#      the system, and carries the subsystem version old Windows will load.
+#      Linking winwrap and using it are different things, and when it goes
+#      wrong nothing says so: the binary links, runs on the runner, and fails
+#      at load on the Windows it was built for.
+#   4. The smoke test passes. On the runner's Windows, which is not the point
+#      of this repository -- it says the build is a working Node, not that it
+#      runs on XP. That still needs an XP machine.
+
+name: Build Node
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    # Pinned rather than windows-latest, which has moved to 2025 and will move
+    # again. Visual Studio 2022 is what build_node.sh is written for.
+    runs-on: windows-2022
+    # A job may run for six hours at most. This is under that so a build that
+    # is not going to finish is stopped by this workflow, with its log
+    # uploaded, rather than cut off by the service.
+    timeout-minutes: 120
+
+    strategy:
+      # One architecture failing says nothing about the other, and the other
+      # is hours of work that would be thrown away.
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86
+            min_os: '5.01'
+          - arch: x64
+            min_os: '5.02'
+
+    steps:
+      - name: Checkout node-legacy
+        uses: actions/checkout@v4
+
+      - name: Record Git Revision
+        id: rev
+        shell: bash
+        run: echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      # Node's files are checked out as they are committed, which is how the
+      # patches were made: mostly LF, with a few CRLF files such as
+      # vcbuild.bat. The runner's Git is set to check text out as CRLF, which
+      # would hand `git apply` a tree whose lines differ from the patches'
+      # context. Global, because build_node.sh makes its own clones and those
+      # have to see it too.
+      - name: Keep line endings as committed
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      # The assembler OpenSSL's modules need. vcbuild.bat looks for it on PATH
+      # and in Program Files\NASM, and the runner image ships neither.
+      - name: Install NASM
+        shell: bash
+        run: |
+          choco install nasm -y --no-progress
+          echo "C:\\Program Files\\NASM" >> "$GITHUB_PATH"
+
+      # Everything else build_node.sh needs, checked before the build and not
+      # by it. vcbuild.bat reports a missing ClangCL toolset some way in, and
+      # a missing 7z only when it comes to make the zip -- after the build.
+      # A failure here means the runner image changed, which is outside this
+      # repository's control: the message says what to look for.
+      - name: Check the toolchains
+        shell: bash
+        run: |
+          set -e
+          vs="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" \
+                -latest -products '*' -property installationPath)"
+          echo "Visual Studio: $vs"
+          clangcl="$vs/VC/Tools/Llvm/x64/bin/clang-cl.exe"
+          if [ ! -f "$clangcl" ]; then
+            echo "ERROR: no ClangCL toolset in this Visual Studio ($clangcl)."
+            echo "       Node 24 cannot be built on Windows without it."
+            exit 1
+          fi
+          "$clangcl" --version
+          nasm -v
+          7z i > /dev/null && echo "7z: found"
+          python --version
+          echo "Windows SDKs:"
+          ls "/c/Program Files (x86)/Windows Kits/10/Include" | grep '^10\.'
+
+      # The script as a user runs it, from Git Bash, which is what `bash` is
+      # on a Windows runner. --dist also packages: the .zip upstream
+      # publishes, a zip of node.pdb, and on x64 the .msi.
+      #
+      # No ROOT_PATH: the sources go in src/ beside the script, as they do for
+      # everyone else. build_node.sh writes vcbuild's output straight to the
+      # console, so the build itself is in this step's log and build.log
+      # holds the rest.
+      - name: Build
+        shell: bash
+        run: ./build_node.sh ${{ matrix.arch }} --dist
+
+      # Also on failure, which is when it is wanted.
+      - name: Upload build.log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ matrix.arch }}-${{ steps.rev.outputs.short }}
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Show what was built
+        shell: bash
+        run: |
+          ls -la dist
+          src/node/out/Release/node.exe -p "process.version + ' ' + process.arch + ' v8 ' + process.versions.v8"
+
+      # The version the binary reports against the one the script was asked
+      # for, so an artifact cannot be named for one release and contain
+      # another.
+      - name: Check Version
+        shell: bash
+        run: |
+          wanted="$(sed -n 's/^NODE_VERSION="\(.*\)"$/\1/p' build_node.sh)"
+          built="$(src/node/out/Release/node.exe --version | tr -d '\r')"
+          echo "wanted $wanted, built $built"
+          [ -n "$wanted" ] && [ "$wanted" = "$built" ]
+
+      # winwrap's own checker, from the copy of winwrap the build fetched, so
+      # the list of covered functions is the one this node.exe was linked
+      # against. --min-os also fails a binary whose subsystem version is
+      # above what the oldest target accepts: 5.01 is XP on x86, and 64-bit
+      # Windows begins at 5.02.
+      - name: Check imports
+        shell: bash
+        run: |
+          python src/node/deps/winwrap/tools/check_imports.py \
+            --min-os ${{ matrix.min_os }} src/node/out/Release/node.exe
+
+      # With the node.exe that was just built, and nothing else: the test
+      # needs no npm and no modules. It exits with the number of failures.
+      # Its own timeout, because a test that hangs would otherwise hold the
+      # runner until the job's five and a half hours ran out.
+      - name: Smoke Test
+        shell: bash
+        timeout-minutes: 10
+        run: src/node/out/Release/node.exe test/node_test.js --verbose
+
+      # dist/ as it is. GitHub zips an artifact on the way out, so the
+      # download is a zip of these; the release below is where they are
+      # served as the files they are.
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: node-legacy-${{ matrix.arch }}-${{ steps.rev.outputs.short }}
+          path: dist/**
+          if-no-files-found: error
+
+  # Roll the fixed "ci-build" prerelease to this commit, so the newest build
+  # is always under one tag, the same arrangement winwrap uses.
+  #
+  # A separate job rather than more steps on the build, for two reasons. The
+  # builds keep contents: read -- only this job needs write, and it runs no
+  # compiler. And `needs` with the default success() gate means the release is
+  # only rolled when both architectures built and passed, so it never holds
+  # an x64 from one commit beside an x86 from another.
+  #
+  # Restricted to main. This workflow is dispatch-only, so github.ref is
+  # whichever branch someone picked, and a run from a topic branch must not
+  # replace the rolling release with an unmerged commit.
+  publish:
+    name: Publish CI Build
+    needs: build
+    if: ${{ success() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      # For git log and build_node.sh, both of which go in the notes.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # By pattern rather than by name, so this does not need the build jobs'
+      # short-sha output plumbed through. The build logs are separate
+      # artifacts with another prefix and are not matched.
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: node-legacy-*
+          merge-multiple: true
+
+      # The assets keep the names upstream gives its own:
+      # node-<version>-win-<arch>.zip, the same with -pdb for the symbols, and
+      # node-<version>-x64.msi. So the URL of an asset changes when
+      # NODE_VERSION does; the tag is what stays put.
+      - name: Upload ci-build Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          VERSION="$(sed -n 's/^NODE_VERSION="\(.*\)"$/\1/p' build_node.sh)"
+          WINWRAP="$(sed -n 's/^WINWRAP_REV="\(.*\)"$/\1/p' build_node.sh)"
+          # Header, then the full commit message, so a multi-line message
+          # customises the notes.
+          {
+            echo "Automated build of Node $VERSION for legacy Windows at commit ${{ github.sha }}"
+            echo
+            echo "Built with Visual Studio 2022 (ClangCL), against winwrap ${WINWRAP:0:7}."
+            echo
+            echo "----"
+            git log -1 --format='%B'
+          } > release-notes.md
+          # Delete the old release and its tag, then recreate at this commit so
+          # the tag always points at what the assets were built from.
+          gh release delete ci-build --cleanup-tag --yes || true
+          gh release create ci-build dist/* \
+            --target "${{ github.sha }}" \
+            --title "CI Build (latest)" \
+            --prerelease \
+            --notes-file release-notes.md
