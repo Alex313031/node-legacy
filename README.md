@@ -25,7 +25,7 @@ and needs Git, Python 3.9+, NASM, and Visual Studio 2022 with the ClangCL toolse
 ./build_node.sh --help         # everything else
 ```
 
-`node.exe` ends up under `src/node/out/`. `--dist` puts the same `.zip` upstream publishes in `dist/`,
+`node.exe` ends up under `src/out/`. `--dist` puts the same `.zip` upstream publishes in `dist/`,
 with a zip of the symbols, and for x64 the `.msi` installer.
 
 [test/node_test.js](./test/node_test.js) is a smoke test for the result. It needs nothing but the

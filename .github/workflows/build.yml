@@ -132,7 +132,7 @@ jobs:
         shell: bash
         run: |
           ls -la dist
-          src/node/out/Release/node.exe -p "process.version + ' ' + process.arch + ' v8 ' + process.versions.v8"
+          src/out/Release/node.exe -p "process.version + ' ' + process.arch + ' v8 ' + process.versions.v8"
 
       # The version the binary reports against the one the script was asked
       # for, so an artifact cannot be named for one release and contain
@@ -141,7 +141,7 @@ jobs:
         shell: bash
         run: |
           wanted="$(sed -n 's/^NODE_VERSION="\(.*\)"$/\1/p' build_node.sh)"
-          built="$(src/node/out/Release/node.exe --version | tr -d '\r')"
+          built="$(src/out/Release/node.exe --version | tr -d '\r')"
           echo "wanted $wanted, built $built"
           [ -n "$wanted" ] && [ "$wanted" = "$built" ]
 
@@ -153,8 +153,8 @@ jobs:
       - name: Check imports
         shell: bash
         run: |
-          python src/node/deps/winwrap/tools/check_imports.py \
-            --min-os ${{ matrix.min_os }} src/node/out/Release/node.exe
+          python src/deps/winwrap/tools/check_imports.py \
+            --min-os ${{ matrix.min_os }} src/out/Release/node.exe
 
       # With the node.exe that was just built, and nothing else: the test
       # needs no npm and no modules. It exits with the number of failures.
@@ -163,7 +163,7 @@ jobs:
       - name: Smoke Test
         shell: bash
         timeout-minutes: 10
-        run: src/node/out/Release/node.exe test/node_test.js --verbose
+        run: src/out/Release/node.exe test/node_test.js --verbose
 
       # dist/ as it is. GitHub zips an artifact on the way out, so the
       # download is a zip of these; the release below is where they are

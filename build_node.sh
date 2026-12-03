@@ -19,20 +19,22 @@
 set -u -o pipefail
 
 SCRIPTNAME=$(basename "$0")
-SCRIPTVER="1.1.0"
+SCRIPTVER="1.1.1"
 
 export HERE=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
 # Node release tag to build.
-NODE_VERSION="v24.22.3"
+NODE_VERSION="v24.23.0"
 
 ROOT_PATH="${ROOT_PATH:-$HERE}"
 
-# Where to clone Node sources
+# Where Node is cloned. Node is the only thing this script ever puts there, so
+# the checkout is src/ itself rather than a directory inside it.
 SRC_PATH="$ROOT_PATH/src"
+NODE_PATH="$SRC_PATH"
 
-# Where node src lives once it's cloned
-NODE_PATH="$SRC_PATH/node"
+# Records which patch series the checkout has had applied; see apply_patches.
+PATCH_STAMP="$NODE_PATH/.git/legacy-patches.stamp"
 
 # winwrap supplies the Win32 functions XP does not export. It lives inside the
 # Node tree rather than beside it, because GYP resolves a dependency relative
@@ -277,7 +279,7 @@ apply_series() {
       skipped=$((skipped + 1))
     else
       git -C "$dir" apply --check --verbose "${flags[@]}" "$file" >>"$LOG_FILE" 2>&1
-      error_exit "Patch $p does not apply ($applied applied so far), check $LOG_FILE for details."
+      error_exit "Patch $p does not apply ($applied applied so far), check $LOG_FILE for details. If the tree already has patches applied, re-sync it with --sync."
     fi
   done < "$series"
   log "${GRE} %d applied, %d already applied${c0}\n" "$applied" "$skipped"
@@ -290,23 +292,45 @@ apply_patches() {
   if tag=$(git -C "$NODE_PATH" rev-parse -q --verify "refs/tags/$NODE_VERSION^{commit}" 2>/dev/null); then
     head=$(git -C "$NODE_PATH" rev-parse HEAD)
     if [ "$tag" != "$head" ]; then
-      warn "src/node isn't at $NODE_VERSION, which the patches are for; expect failures."
+      warn "src/ isn't at $NODE_VERSION, which the patches are for; expect failures."
     fi
   fi
 
+  # Skip a tree this exact series has already been applied to. apply_series
+  # recognises an applied patch by reversing it, and that stops working once a
+  # later patch has changed the same lines, so on a fully patched tree it
+  # reports the first patch as not applying. The stamp is inside .git, where
+  # neither Node's status nor `git clean` sees it; fetch_sources removes it
+  # when it resets the tree.
+  local want
+  want="$(patch_fingerprint)"
+  if [ -f "$PATCH_STAMP" ] && [ "$(cat "$PATCH_STAMP")" = "$want" ]; then
+    log "${GRE} Patches are already applied${c0}\n"
+    return 0
+  fi
+
   apply_series "$NODE_PATH"
+  printf '%s\n' "$want" > "$PATCH_STAMP"
+}
+
+patch_fingerprint() {
+  # Changes whenever the Node version, the series or any patch file does.
+  { printf '%s\n' "$NODE_VERSION"; cat "$SERIES_FILE" "$PATCHES_PATH"/*.patch; } \
+    | git hash-object --stdin
 }
 
 fetch_sources() {
   # Clone Node if it isn't here, otherwise fetch and reset onto the tag.
-  create_dir "$SRC_PATH"
   if [ ! -d "$NODE_PATH/.git" ]; then
+    # Into a directory that does not exist yet, or an empty one: git refuses
+    # anything else, which is what stops this cloning over somebody's files.
     execute "Cloning Node $NODE_VERSION into $NODE_PATH (this takes a while)" \
         "Unable to clone Node" \
         git clone --depth 1 --branch "$NODE_VERSION" "$NODE_URL" "$NODE_PATH"
     return 0
   fi
   warn "Syncing resets $NODE_PATH to $NODE_VERSION, discarding local changes."
+  rm -f "$PATCH_STAMP"
   execute "Fetching Node $NODE_VERSION" "Unable to fetch Node" \
       git -C "$NODE_PATH" fetch --depth 1 origin "refs/tags/$NODE_VERSION:refs/tags/$NODE_VERSION"
   execute "Resetting to $NODE_VERSION" "Unable to reset Node" \
