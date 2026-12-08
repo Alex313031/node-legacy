@@ -45,7 +45,7 @@ WINWRAP_URL="https://github.com/Alex313031/winwrap.git"
 # repository always builds against the same winwrap: this is 0.5.2. Electron's
 # pin is in electron-legacy, in patches/other/18-winwrap-library.patch; bump
 # the two together.
-WINWRAP_REV="1f5e3f0561e0e0deefb6727e3893918a38903bd8"
+WINWRAP_REV="45c855ee3ad3c67ba14defc0d62ec60ecb429da0"
 WINWRAP_PATH="$NODE_PATH/deps/winwrap"
 
 # The patches, and the two lists of them
