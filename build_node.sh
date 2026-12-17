@@ -42,10 +42,10 @@ PATCH_STAMP="$NODE_PATH/.git/legacy-patches.stamp"
 # deps/winwrap is the layout winwrap.gyp documents.
 WINWRAP_URL="https://github.com/Alex313031/winwrap.git"
 # Pinned to a commit rather than following main, so a given checkout of this
-# repository always builds against the same winwrap: this is 0.5.2. Electron's
+# repository always builds against the same winwrap: this is 0.5.9. Electron's
 # pin is in electron-legacy, in patches/other/18-winwrap-library.patch; bump
 # the two together.
-WINWRAP_REV="45c855ee3ad3c67ba14defc0d62ec60ecb429da0"
+WINWRAP_REV="0159eb2a3ef0e485e54860deab3f3ac95f13f739"
 WINWRAP_PATH="$NODE_PATH/deps/winwrap"
 
 # The patches, and the two lists of them
