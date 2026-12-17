@@ -24,7 +24,7 @@ SCRIPTVER="1.1.1"
 export HERE=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
 # Node release tag to build.
-NODE_VERSION="v24.23.0"
+NODE_VERSION="v24.24.0"
 
 ROOT_PATH="${ROOT_PATH:-$HERE}"
 
