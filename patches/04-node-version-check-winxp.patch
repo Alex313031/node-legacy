@@ -5,6 +5,13 @@ Only reached when building Node on its own (the standalone launcher and the
 MSI installer); Electron supplies its own entry point and does not compile
 node_main.cc. NODE_SKIP_PLATFORM_CHECK still works, as the message says.
 
+The MSI's own gate stops at Vista, not XP. node.exe runs on XP, but this
+installer cannot: the WiX 4 custom action DLLs inside it have a subsystem
+version of 6.0, which the loader before Vista refuses, so on XP the package
+would open and then fail part way through an installation. Refusing at the
+start, with a message that names the installer that does work there, is the
+better failure. See 21-restore-32-bit-msi.patch and installer/node.nsi.
+
 diff --git a/src/node_main.cc b/src/node_main.cc
 --- a/src/node_main.cc
 +++ b/src/node_main.cc
@@ -34,7 +41,7 @@ diff --git a/tools/msvs/msi/nodemsi/product.wxs b/tools/msvs/msi/nodemsi/product
             Compressed="yes">
 
 -    <Launch Condition="Installed OR (VersionNT &gt;= 603) OR (VersionNT &gt;= 602 AND MsiNTProductType &lt;&gt; 1)" Message="This application is only supported on Windows 8.1, Windows Server 2012 R2, or higher." />
-+    <Launch Condition="Installed OR (VersionNT &gt;= 501)" Message="This application is only supported on Windows XP or higher." />
++    <Launch Condition="Installed OR (VersionNT &gt;= 600)" Message="This installer needs Windows Vista or higher. On Windows XP and Windows Server 2003, use the setup.exe installer of Node.js for Legacy Windows." />
 
      <Media Id="1" Cabinet="media1.cab" EmbedCab="yes"/>
 

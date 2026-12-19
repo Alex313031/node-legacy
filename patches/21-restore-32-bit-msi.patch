@@ -30,14 +30,15 @@ WixToolset.WcaUtil packages this project references still carry
 build\native\v14\x86, so there is nothing to fetch from elsewhere.
 
 What this does not do is make the installer run on Windows XP or Server 2003.
-The package opens there (InstallerVersion is 200 and the launch condition
-allows 5.01), but the WiX 4.0.6 custom action DLLs inside it -- utilca.dll and
-uica.dll, x86 builds included -- have a subsystem version of 6.0 in their PE
-headers, and the loader before Vista refuses such an image. Three of the
+Windows Installer there can open the package (InstallerVersion is 200), but
+the WiX 4.0.6 custom action DLLs inside it -- utilca.dll and uica.dll, x86
+builds included -- have a subsystem version of 6.0 in their PE headers, and
+the loader before Vista refuses such an image. Three of the
 actions that need utilca.dll are not optional: QueryWindowsWellKnownSIDs, the
 internet shortcuts and WixBroadcastEnvironmentChange. So this installer is
-for Vista and later, the same as the x64 one. XP and Server 2003 get the NSIS
-installer in installer/node.nsi.
+for Vista and later, the same as the x64 one, and
+04-node-version-check-winxp.patch makes its launch condition say so. XP and
+Server 2003 get the NSIS installer in installer/node.nsi.
 
 diff --git a/tools/msvs/msi/custom_actions/custom_actions.vcxproj b/tools/msvs/msi/custom_actions/custom_actions.vcxproj
 --- a/tools/msvs/msi/custom_actions/custom_actions.vcxproj
