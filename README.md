@@ -17,7 +17,8 @@ Release artifacts are served at [Releases](https://github.com/Alex313031/node-le
 ## Building
 `build_node.sh` is used for cloning, patching, and building Nodejs. It runs on Windows, from Git Bash,
 and needs Git, Python 3.9+, NASM, and Visual Studio 2022 with the ClangCL toolset and Windows SDK
-10.0.22621.x. Packaging with `--dist` also needs `7z` on `PATH`.
+10.0.22621.x. Packaging with `--dist` also needs `7z` on `PATH`, and [NSIS](https://nsis.sourceforge.io) 3
+for the `setup.exe`.
 
 ```shell
 ./build_node.sh x64            # clone Node, apply the patches, build
@@ -26,7 +27,9 @@ and needs Git, Python 3.9+, NASM, and Visual Studio 2022 with the ClangCL toolse
 ```
 
 `node.exe` ends up under `src/out/`. `--dist` puts the same `.zip` upstream publishes in `dist/`,
-with a zip of the symbols, and for x64 the `.msi` installer.
+with a zip of the symbols and two installers. The `.msi` is upstream's, and runs on Vista and
+later. `node-<version>-<arch>-setup.exe` is built from [installer/node.nsi](./installer/node.nsi)
+and installs the same things on every system from XP up; it is the one for XP and Server 2003.
 
 [test/node_test.js](./test/node_test.js) is a smoke test for the result. It needs nothing but the
 `node.exe` it is run with: `node node_test.js`.

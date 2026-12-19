@@ -7,7 +7,8 @@
 #
 # Standalone: this script and the patches/ directory beside it are all it
 # needs. Run it, and it clones Node, patches it, and builds it. With --dist it
-# also produces the .zip upstream publishes and, for x64, the .msi.
+# also produces the .zip upstream publishes, the .msi, and a setup.exe that
+# installs on XP and Server 2003, where the .msi cannot.
 #
 # The same repository is a submodule of electron-legacy, at patches/node. That
 # build uses none of this script: it reads patches/series and applies those
@@ -19,7 +20,7 @@
 set -u -o pipefail
 
 SCRIPTNAME=$(basename "$0")
-SCRIPTVER="1.1.1"
+SCRIPTVER="1.2.0"
 
 export HERE=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
@@ -61,8 +62,12 @@ SERIES_FILE="$PATCHES_PATH/standalone_series"
 # everything that logs redirects into this file. (.gitignore covers it.)
 LOG_FILE="$ROOT_PATH/build.log"
 
-# Where to put the finished packages: the .zip, its symbols, and the .msi
+# Where to put the finished packages: the .zip, its symbols, the .msi and the
+# setup.exe
 DIST_PATH="$HERE/dist"
+
+# The NSIS script the setup.exe is built from; see its header.
+NSIS_SCRIPT="$HERE/installer/node.nsi"
 
 # Set Node source URL
 NODE_URL="https://github.com/nodejs/node.git"
@@ -121,9 +126,10 @@ Options:
   --version                   Show script version.
   -d, --dist                  Package built binaries into dist/ for distribution: the same
                               node-<version>-win-<arch>.zip upstream publishes, a zip of
-                              node.pdb, and on x64 the .msi installer. x86 gets the zips
-                              only; Node's installer project has no x86 platform. Needs
-                              7z on PATH.
+                              node.pdb, the .msi installer, and node-<version>-<arch>-setup.exe.
+                              The .msi runs on Vista and later; the setup.exe runs on XP
+                              and Server 2003 as well. Needs 7z on PATH, and NSIS 3
+                              (makensis) for the setup.exe, which is skipped without it.
   --download                  Only download sources, then exit; for making local modifications.
                               Discards any local changes in src/ (it resets to $NODE_VERSION).
   -p, --patch                 Only apply patches to already-downloaded sources, then exit; needs no arch.
@@ -412,11 +418,11 @@ build_node() {
     [ "$USE_LTCG" = true ] && flags+=(ltcg)
     # `package` stages Release/node-<version>-win-<arch>/ -- node.exe, npm,
     # npx, corepack and the rest of what upstream ships -- and compresses it.
-    # `msi` builds the installer from the same staging, and is x64 only: the
-    # WiX project under tools/msvs/msi defines x64 and ARM64 and nothing else.
+    # `msi` builds the installer from the same staging. For x86 that needs
+    # 21-restore-32-bit-msi.patch: upstream's WiX project under tools/msvs/msi
+    # defines x64 and ARM64 and nothing else.
     if [ "$DO_PACKAGE" = true ]; then
-      flags+=(package)
-      [ "$ARCH" != x86 ] && flags+=(msi)
+      flags+=(package msi)
     fi
     vcbuild "${flags[@]}"
   fi
@@ -454,14 +460,64 @@ package() {
     warn "No node_pdb.zip in $release; the symbols were not packaged."
   fi
 
-  # The installer, which vcbuild writes into the checkout root. Not on x86:
-  # build_node did not ask for one there.
-  [ "$ARCH" = x86 ] && return 0
+  # The installer, which vcbuild writes into the checkout root.
   local msi="$NODE_PATH/node-${NODE_VERSION}-${ARCH}.msi"
   [ -f "$msi" ] || error_exit "No installer at $msi; was this a release build?"
   execute "Packaging $(basename "$msi")" "Unable to copy the installer" \
       cp "$msi" "$DIST_PATH/"
   log "${GRE} Installer: %s${c0}\n" "$DIST_PATH/$(basename "$msi")"
+
+  build_setup "$release/$(basename "${zips[0]}" .zip)"
+}
+
+find_makensis() {
+  # On PATH, or where NSIS installs itself; its installer does not add it to
+  # PATH. Prints the command, or nothing.
+  if command -v makensis >/dev/null 2>&1; then
+    echo makensis
+    return 0
+  fi
+  local d
+  for d in "/c/Program Files (x86)/NSIS" "/c/Program Files/NSIS"; do
+    if [ -x "$d/makensis.exe" ]; then
+      echo "$d/makensis.exe"
+      return 0
+    fi
+  done
+}
+
+build_setup() {
+  # The NSIS installer: the one that works before Vista. Built from the
+  # directory vcbuild staged for the zip, so it installs exactly what the zip
+  # holds.
+  #
+  # Skipped with a warning when NSIS is not installed, not failed: the zip and
+  # the .msi are already in dist/ by now, and NSIS is the one tool here that
+  # Node's own build does not need.
+  local stage="$1"
+  local makensis
+  makensis="$(find_makensis)"
+  if [ -z "$makensis" ]; then
+    warn "makensis (NSIS 3) not found; the XP-capable setup.exe was not built."
+    return 0
+  fi
+  [ -f "$stage/node.exe" ] || error_exit "No staged package in $stage to build the setup.exe from"
+
+  local version="${NODE_VERSION#v}"
+  local out="$DIST_PATH/node-${NODE_VERSION}-${ARCH}-setup.exe"
+  # makensis is a native program: give it Windows paths, and keep MSYS from
+  # rewriting the arguments (as for vcbuild above).
+  (
+    export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+    execute "Building $(basename "$out")" "Unable to build the setup.exe" \
+        "$makensis" -V2 \
+        "-DVERSION=$version" "-DARCH=$ARCH" \
+        "-DSRCDIR=$(cygpath -w "$stage")" \
+        "-DOUTFILE=$(cygpath -w "$out")" \
+        "-DICON=$(cygpath -w "$NODE_PATH/src/res/node.ico")" \
+        "$(cygpath -w "$NSIS_SCRIPT")"
+  ) || exit 1
+  log "${GRE} Setup: %s${c0}\n" "$out"
 }
 
 clean_out() {
@@ -494,9 +550,11 @@ check_prereqs() {
       || error_exit "--dist needs 7z on PATH (7-Zip's install directory is not added by its installer)"
     [ "$IS_DEBUG" = true ] \
       && error_exit "--dist needs a release build; vcbuild only stages and installs Release"
-    if [ "$ARCH" = x86 ]; then
-      log "${CYA} Note: x86 gets the .zip only. Node's MSI project defines x64 and ARM64, so there is no x86 installer.${c0}\n"
-    fi
+    # The .msi refuses to start below Vista; 21-restore-32-bit-msi.patch has
+    # the reason.
+    log "${CYA} Note: the .msi installs on Vista and later. The setup.exe is the installer for XP and Server 2003.${c0}\n"
+    [ -n "$(find_makensis)" ] \
+      || warn "makensis (NSIS 3) not found; --dist will not build the setup.exe. Install NSIS to get it."
   fi
 }
 
