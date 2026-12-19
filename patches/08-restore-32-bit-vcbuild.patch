@@ -47,9 +47,9 @@ and patches/other/07-restore-32-bit.patch puts it back there; this is that
 change for Node's own build.
 
 Not covered here: the MSI. tools/msvs/msi/nodemsi.sln carries only x64 and
-ARM64 configurations and nodemsi.wixproj defaults Platform to x64, so
-`vcbuild msi` on x86 fails the same way for the same reason. Building node.exe
-does not go near it.
+ARM64 configurations, so `vcbuild msi` on x86 fails the same way for the same
+reason. 21-restore-32-bit-msi.patch puts that back. Building node.exe does not
+go near it.
 
 Note for anyone regenerating this: vcbuild.bat is CRLF throughout and the
 hunks have to keep it. A patch that converts these lines to LF applies and
