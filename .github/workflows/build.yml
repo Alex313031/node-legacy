@@ -23,7 +23,7 @@
 #      of this repository -- it says the build is a working Node, not that it
 #      runs on XP. That still needs an XP machine.
 
-name: Build Node
+name: Build Node Legacy
 
 on:
   workflow_dispatch:
@@ -33,7 +33,7 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.arch }}
+    name: Build Node ${{ matrix.arch }}
     # Pinned rather than windows-latest, which has moved to 2025 and will move
     # again. Visual Studio 2022 is what build_node.sh is written for.
     runs-on: windows-2022
