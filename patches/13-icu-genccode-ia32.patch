@@ -23,7 +23,7 @@ Only x86 needs it. x64, arm and arm64 are spelled the same on both sides, and
 the else branch passes target_arch through unchanged so nothing else moves.
 
 Upstream does not hit this because upstream does not build 32-bit Windows any
-more; see 08-restore-32-bit-vcbuild.patch for the gate that stops it earlier.
+more; see 12-restore-32-bit-vcbuild.patch for the gate that stops it earlier.
 
 diff --git a/tools/icu/icu-generic.gyp b/tools/icu/icu-generic.gyp
 --- a/tools/icu/icu-generic.gyp

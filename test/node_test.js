@@ -121,7 +121,7 @@ test('os: release, hostname, user, directories', () => {
 
 test('os: processors and memory', () => {
   // cpus() is GetLogicalProcessorInformation territory; memoryUsage() is
-  // GetProcessMemoryInfo, which patch 17 takes from psapi.dll.
+  // GetProcessMemoryInfo, which patch 20 takes from psapi.dll.
   const cpus = os.cpus();
   assert.ok(cpus.length > 0, 'no processors reported');
   assert.ok(os.availableParallelism() > 0);
@@ -145,7 +145,7 @@ test('os: network interfaces', () => {
   assert.ok(names.length > 0, 'no network interfaces at all');
   const loopback = names.some((n) => interfaces[n].some((a) => a.internal));
   assert.ok(loopback, 'no loopback interface');
-  // Patch 20: on XP libuv read a prefix length the structure does not have,
+  // Patch 10: on XP libuv read a prefix length the structure does not have,
   // and wrote the resulting netmask over the start of the first name. So a
   // damaged name or an impossible netmask here is a memory overwrite, not a
   // cosmetic fault.
@@ -718,7 +718,7 @@ test('dns: lookup of localhost', async () => {
 });
 
 test('dns: c-ares configuration', async () => {
-  // Patch 16: c-ares reads the system's resolver settings through functions
+  // Patch 07: c-ares reads the system's resolver settings through functions
   // that are Vista's unless told to use the older ones. getServers() is that
   // code having run; a crash here, rather than an odd list, is the failure.
   const dns = require('node:dns');

@@ -35,7 +35,7 @@ only the anchor and the subsystem version as the consumer's work, and is
 incomplete.
 
 winwrap is fetched into deps/winwrap by build_node.sh, and the define its
-.asm forwarders guard on needs 12-gyp-masm-settings.patch to reach ml.
+.asm forwarders guard on needs 16-gyp-masm-settings.patch to reach ml.
 
 Note for anyone editing this: the OS=="win" entry is merged into the node
 target's existing 'conditions' list, not given a 'conditions' key of its own.

@@ -24,7 +24,7 @@ list every variant and have each guard its own body on a define. Which is
 exactly what MASM/PreprocessorDefinitions is for, and exactly what cannot be
 delivered.
 
-winwrap is that case, and 07-winwrap-xp-link.patch is what makes node.exe
+winwrap is that case, and 11-winwrap-xp-link.patch is what makes node.exe
 depend on it. Its redirect table exists twice -- src/static_redirects.cc for
 Clang, src/forwarders_{x86,x64}.asm for MSVC -- and the MASM pair guards on
 WINWRAP_X86 / WINWRAP_X64. Without the define both files assemble to empty

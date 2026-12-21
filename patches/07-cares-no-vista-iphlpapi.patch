@@ -44,7 +44,7 @@ that node never calls uv_if_indextoname and so the thunk would never fire. It
 left a residue: an addon that did call it faulted on XP, because a delay-load
 failure raises rather than returns. Supplying the pair removes the residue and
 the need for the delay-load with it. The comment in node.gypi that says so is
-part of patch 15, which is where that list of delay-loaded DLLs is added.
+part of patch 19, which is where that list of delay-loaded DLLs is added.
 
 For both builds, and that is why the define is set twice. Node's own build
 reads it from cares.gyp. Electron builds the same sources with GN, from

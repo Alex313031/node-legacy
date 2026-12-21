@@ -34,9 +34,9 @@ Added to the *second* 'conditions' key in target_defaults, not the first.
 There are two, a .gypi is a Python literal, and the later key silently
 replaces the earlier -- so the error_on_warn block in the first one is already
 dead, and anything else put there would be too. This is the same trap that
-cost 07-winwrap-xp-link.patch a round.
+cost 11-winwrap-xp-link.patch a round.
 
-Needs 12-gyp-masm-settings.patch to be in place, or gyp drops MASM settings
+Needs 16-gyp-masm-settings.patch to be in place, or gyp drops MASM settings
 during the MSVS-to-MSBuild conversion with nothing but a warning.
 
 diff --git a/common.gypi b/common.gypi
@@ -66,7 +66,7 @@ diff --git a/common.gypi b/common.gypi
 +      # later key silently replaces the earlier. Anything added to the first
 +      # is discarded without a word.
 +      #
-+      # Needs 12-gyp-masm-settings.patch, or gyp drops MASM settings silently.
++      # Needs 16-gyp-masm-settings.patch, or gyp drops MASM settings silently.
 +      [ 'OS=="win" and target_arch=="ia32"', {
 +        'msvs_settings': {
 +          'MASM': {

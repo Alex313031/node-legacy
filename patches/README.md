@@ -18,8 +18,12 @@ winwrap dependency the standalone patches add there names a
 A patch both builds need goes in both files. `build_node.sh` warns about a
 patch that is in `series` but not in `standalone_series`, or in neither.
 
-The patches are flat, with a two-digit `NN-` prefix. The number is the order
-they were written in, not the order of either list; the lists say the order.
+The patches are flat, with a two-digit `NN-` prefix, and the number is the
+order they are applied in. The shared patches come first, so `series` is the
+start of `standalone_series`. A new patch for both builds therefore means
+renumbering the standalone ones after it, and the references to them: patches
+name each other in their headers, and `test/node_test.js` cites them by
+number.
 
 Patches are byte-exact, and some contain CRLF lines on purpose. See
 `.gitattributes`, and do not let an editor normalize line endings in them.

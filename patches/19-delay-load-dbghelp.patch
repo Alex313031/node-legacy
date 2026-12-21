@@ -4,7 +4,7 @@ Origin: electron-legacy (this repo)
   The procedure entry point SymGetSearchPathW could not be located in the
   dynamic link library DBGHELP.dll
 
-On XP, after the manifest in patch 14 got the image as far as a console
+On XP, after the manifest in patch 18 got the image as far as a console
 window. Nothing calls SymGetSearchPathW during startup; the loader simply
 binds every static import before the entry point runs, and XP's dbghelp.dll
 5.1 predates the Unicode symbol-path functions.
