@@ -1,0 +1,101 @@
+Title: Show the MSI's native tools dialog on Windows 8.1 and later only
+Origin: node-legacy (this repo)
+
+NativeToolsDlg is the page that offers to install Chocolatey and the Visual
+Studio build tools when the installation finishes. Before Windows 8.1 it is
+skipped: Next on the feature page goes straight to the confirmation page.
+
+Two reasons, and the first is why this patch exists. On Vista the installer
+stopped at that page with
+
+  The installer has encountered an unexpected error installing this package.
+  This may indicate a problem with this package. The error code is 2885.
+
+2885 is "failed to create the control [3] on the dialog [2]". The control is
+ManualDetails, the page's link to the manual instructions. That is a Hyperlink
+control, the only one in the package, and Hyperlink came with Windows
+Installer 5.0, which is Windows 7. Vista stops at 4.5 and does not know the
+type.
+
+The second is that the offer is no use below 8.1 anyway. That is the oldest
+system Chocolatey and Visual Studio 2022 support (Windows 7 only through a
+special LTSC channel), so on Windows 7 the page would be created without
+trouble and then offer something that does not work.
+
+Nothing else has to change for the page. Back on the confirmation page already
+returns to the feature page, and the tools script only runs at the end if the
+box on the skipped page was ticked, which it then never is.
+
+The Start Menu shortcut to the same script, "Install Additional Tools for
+Node.js", goes with it. It moves out of NodeStartMenu into a component of its
+own, because a condition belongs to a component and the other shortcuts there
+are wanted everywhere. The new component is keyed the way its neighbours are,
+on a value under HKCU.
+
+install_tools.bat itself is still installed on every system, for anyone who
+wants to try getting it to work on Windows 7.
+
+On Windows 8.1 and later the pages are as upstream has them. VersionNT is 603
+there and on everything since: Windows Installer reports 603 on Windows 10 and
+11 as well.
+
+diff --git a/tools/msvs/msi/nodemsi/product.wxs b/tools/msvs/msi/nodemsi/product.wxs
+--- a/tools/msvs/msi/nodemsi/product.wxs
++++ b/tools/msvs/msi/nodemsi/product.wxs
+@@ -69,6 +69,7 @@
+       <ComponentRef Id="NodeRegistryEntries"/>
+       <ComponentRef Id="NodeVarsScript"/>
+       <ComponentRef Id="NodeStartMenu"/>
++      <ComponentRef Id="InstallToolsShortcut"/>
+       <ComponentRef Id="InstallToolsBat" />
+       <ComponentRef Id="SetInstallDirPermission" />
+     </Feature>
+@@ -190,12 +191,6 @@
+                   Arguments="/k &quot;[INSTALLDIR]nodevars.bat&quot;"
+                   Show="normal"
+                   WorkingDirectory="INSTALLDIR"/>
+-        <Shortcut Id="InstallToolsShortcut"
+-                  Name="Install Additional Tools for Node.js"
+-                  Target="[%ComSpec]"
+-                  Arguments="/d /c &quot;[INSTALLDIR]install_tools.bat&quot;"
+-                  Show="normal"
+-                  WorkingDirectory="INSTALLDIR"/>
+         <Shortcut Id="NodeExecutableShortcut"
+                   Name="Node.js"
+                   Target="[INSTALLDIR]node.exe"
+@@ -209,6 +204,24 @@
+       </Component>
+     </DirectoryRef>
+ 
++    <DirectoryRef Id="ApplicationProgramsFolder">
++      <!-- In a component of its own so that it can have a condition: what the script installs needs Windows 8.1. install_tools.bat itself is installed everywhere. -->
++      <Component Id="InstallToolsShortcut" Condition="VersionNT &gt;= 603">
++        <RegistryValue Root="HKCU"
++                       Key="$(var.RegistryKeyPath)\Components"
++                       Name="InstallToolsShortcut"
++                       Type="integer"
++                       Value="1"
++                       KeyPath="yes"/>
++        <Shortcut Id="InstallToolsShortcut"
++                  Name="Install Additional Tools for Node.js"
++                  Target="[%ComSpec]"
++                  Arguments="/d /c &quot;[INSTALLDIR]install_tools.bat&quot;"
++                  Show="normal"
++                  WorkingDirectory="INSTALLDIR"/>
++      </Component>
++    </DirectoryRef>
++
+     <DirectoryRef Id="INSTALLDIR">
+       <Component Id="CorepackCmdScript">
+         <File Id="corepack.cmd" KeyPath="yes" Source="$(var.CorepackSourceDir)\shims\nodewin\corepack.cmd"/>
+@@ -396,7 +409,9 @@
+       <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+       <Publish Dialog="CustomizeDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="1" Condition="Installed" />
+       <Publish Dialog="CustomizeDlg" Control="Back" Event="NewDialog" Value="InstallDirDlg" Order="2" Condition="NOT Installed" />
+-      <Publish Dialog="CustomizeDlg" Control="Next" Event="NewDialog" Value="NativeToolsDlg" />
++      <!-- NativeToolsDlg is skipped before Windows 8.1. Chocolatey and the Visual Studio build tools it offers do not install there, and on Vista its Hyperlink control (Windows Installer 5.0) cannot be created at all: error 2885. -->
++      <Publish Dialog="CustomizeDlg" Control="Next" Event="NewDialog" Value="NativeToolsDlg" Order="1" Condition="VersionNT &gt;= 603" />
++      <Publish Dialog="CustomizeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="2" Condition="VersionNT &lt; 603" />
+       <Publish Dialog="NativeToolsDlg" Control="Back" Event="NewDialog" Value="CustomizeDlg" />
+       <Publish Dialog="NativeToolsDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" />
+       <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Condition="NATIVETOOLSCHECKBOX = 1" />

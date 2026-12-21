@@ -32,4 +32,4 @@
 19-delay-load-dbghelp.patch
 20-psapi-downlevel.patch
 21-restore-32-bit-msi.patch
-22-msi-skip-hyperlink-dialog-on-vista.patch
+22-skip-native-tools-dialog-pre-win-8.1.patch

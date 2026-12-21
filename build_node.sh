@@ -44,7 +44,7 @@ PATCH_STAMP="$NODE_PATH/.git/legacy-patches.stamp"
 WINWRAP_URL="https://github.com/Alex313031/winwrap.git"
 # Pinned to a commit rather than following main, so a given checkout of this
 # repository always builds against the same winwrap: this is 0.6.0. Electron's
-# pin is in electron-legacy, in patches/other/18-winwrap-library.patch; bump
+# pin is in electron-legacy, in patches/other/17-winwrap-library.patch; bump
 # the two together.
 WINWRAP_REV="47ee6232f4cf96aab1d0f8c20b4f7c36843f23d9"
 WINWRAP_PATH="$NODE_PATH/deps/winwrap"
