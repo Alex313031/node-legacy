@@ -1,0 +1,41 @@
+Title: Skip the MSI's native tools dialog on Vista, which cannot create it
+Origin: node-legacy (this repo)
+
+On Vista the installer stopped part way through its pages with
+
+  The installer has encountered an unexpected error installing this package.
+  This may indicate a problem with this package. The error code is 2885.
+
+2885 is "failed to create the control [3] on the dialog [2]". The dialog is
+NativeToolsDlg, the page that offers to install Chocolatey and the Visual
+Studio build tools, and the control is ManualDetails, its link to the manual
+instructions. That is a Hyperlink control, the only one in the package, and
+Hyperlink came with Windows Installer 5.0, which is Windows 7. Vista stops at
+4.5 and does not know the type.
+
+So the page is skipped below 6.1: Next on the feature page goes straight to
+the confirmation page. Nothing else has to change for that. Back on the
+confirmation page already returns to the feature page, and the tools script
+only runs at the end if the box on the skipped page was ticked, which it then
+never is. install_tools.bat is still installed and still in the Start Menu.
+
+On Windows 7 and later the pages are as upstream has them.
+
+The other way was to turn the link into plain text for everybody. This keeps
+the later systems exactly as they were, at the cost of one page that Vista
+does not see.
+
+diff --git a/tools/msvs/msi/nodemsi/product.wxs b/tools/msvs/msi/nodemsi/product.wxs
+--- a/tools/msvs/msi/nodemsi/product.wxs
++++ b/tools/msvs/msi/nodemsi/product.wxs
+@@ -396,7 +396,9 @@
+       <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+       <Publish Dialog="CustomizeDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="1" Condition="Installed" />
+       <Publish Dialog="CustomizeDlg" Control="Back" Event="NewDialog" Value="InstallDirDlg" Order="2" Condition="NOT Installed" />
+-      <Publish Dialog="CustomizeDlg" Control="Next" Event="NewDialog" Value="NativeToolsDlg" />
++      <!-- NativeToolsDlg has a Hyperlink control, which needs Windows Installer 5.0. Vista has 4.5 and fails with error 2885 when the dialog is created, so skip it there. -->
++      <Publish Dialog="CustomizeDlg" Control="Next" Event="NewDialog" Value="NativeToolsDlg" Order="1" Condition="VersionNT &gt;= 601" />
++      <Publish Dialog="CustomizeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="2" Condition="VersionNT &lt; 601" />
+       <Publish Dialog="NativeToolsDlg" Control="Back" Event="NewDialog" Value="CustomizeDlg" />
+       <Publish Dialog="NativeToolsDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" />
+       <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Condition="NATIVETOOLSCHECKBOX = 1" />

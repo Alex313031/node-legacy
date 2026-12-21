@@ -32,3 +32,4 @@
 15-delay-load-dbghelp.patch
 17-psapi-downlevel.patch
 21-restore-32-bit-msi.patch
+22-msi-skip-hyperlink-dialog-on-vista.patch
